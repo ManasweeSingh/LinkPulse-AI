@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>URL Shortener — Shrink your links</title>
+    <meta name="description" content="A fast, elegant URL shortener with custom aliases and expiration support." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet" />
+    <style>
+        /* ── Reset & Base ────────────────────────────────── */
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        :root {
+            --bg-start: #0f0c29;
+            --bg-mid: #302b63;
+            --bg-end: #24243e;
+            --card-bg: rgba(255, 255, 255, 0.06);
+            --card-border: rgba(255, 255, 255, 0.12);
+            --accent: #7c3aed;
+            --accent-hover: #6d28d9;
+            --accent-glow: rgba(124, 58, 237, .45);
+            --success: #10b981;
+            --error: #f43f5e;
+            --text: #f1f5f9;
+            --text-dim: #94a3b8;
+            --input-bg: rgba(255, 255, 255, 0.07);
+            --input-border: rgba(255, 255, 255, 0.15);
+            --radius: 14px;
+            --radius-sm: 10px;
+        }
+
+        html {
+            font-size: 16px;
+        }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background: linear-gradient(135deg, var(--bg-start), var(--bg-mid), var(--bg-end));
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem 1rem;
+            overflow-x: hidden;
+        }
+
+        /* animated gradient orbs */
+        body::before,
+        body::after {
+            content: '';
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(120px);
+            opacity: .35;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        body::before {
+            width: 500px;
+            height: 500px;
+            background: radial-gradient(circle, #7c3aed, transparent 70%);
+            top: -120px;
+            left: -100px;
+            animation: drift 18s ease-in-out infinite alternate;
+        }
+
+        body::after {
+            width: 420px;
+            height: 420px;
+            background: radial-gradient(circle, #06b6d4, transparent 70%);
+            bottom: -80px;
+            right: -80px;
+            animation: drift 22s ease-in-out infinite alternate-reverse;
+        }
+
+        @keyframes drift {
+            0% {
+                transform: translate(0, 0) scale(1);
+            }
+
+            100% {
+                transform: translate(60px, 40px) scale(1.15);
+            }
+        }
+
+        /* ── Container ───────────────────────────────────── */
+        .container {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            max-width: 560px;
+        }
+
+        /* ── Header ─────────────────────────────────────── */
+        .header {
+            text-align: center;
+            margin-bottom: 2.5rem;
+        }
+
+        .header .logo {
+            display: inline-flex;
+            align-items: center;
+            gap: .55rem;
+            margin-bottom: .75rem;
+        }
+
+        .header .logo svg {
+            width: 36px;
+            height: 36px;
+            color: var(--accent);
+        }
+
+        .header h1 {
+            font-size: 2rem;
+            font-weight: 800;
+            letter-spacing: -0.03em;
+            background: linear-gradient(135deg, #c084fc, #7c3aed, #06b6d4);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .header p {
+            color: var(--text-dim);
+            font-size: .95rem;
+            margin-top: .35rem;
+        }
+
+        /* ── Glass Card ──────────────────────────────────── */
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: var(--radius);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            padding: 2rem;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, .35);
+            transition: box-shadow .3s ease;
+        }
+
+        .card:hover {
+            box-shadow: 0 12px 48px rgba(0, 0, 0, .45);
+        }
+
+        /* ── Form ────────────────────────────────────────── */
+        .form-group {
+            margin-bottom: 1.25rem;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: .8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: .06em;
+            color: var(--text-dim);
+            margin-bottom: .4rem;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: .75rem 1rem;
+            background: var(--input-bg);
+            border: 1px solid var(--input-border);
+            border-radius: var(--radius-sm);
+            color: var(--text);
+            font-size: .95rem;
+            font-family: inherit;
+            outline: none;
+            transition: border-color .2s, box-shadow .2s;
+        }
+
+        .form-group input::placeholder {
+            color: var(--text-dim);
+            opacity: .6;
+        }
+
+        .form-group input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+
+        .row {
+            display: flex;
+            gap: 1rem;
+        }
+
+        .row .form-group {
+            flex: 1;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: .5rem;
+            width: 100%;
+            padding: .85rem 1.5rem;
+            background: linear-gradient(135deg, var(--accent), #5b21b6);
+            color: #fff;
+            font-size: 1rem;
+            font-weight: 600;
+            font-family: inherit;
+            border: none;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            transition: transform .15s, box-shadow .25s;
+            box-shadow: 0 4px 20px var(--accent-glow);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 30px var(--accent-glow);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn svg {
+            width: 18px;
+            height: 18px;
+        }
+
+        /* ── Result card ─────────────────────────────────── */
+        .result {
+            margin-top: 1.75rem;
+            padding: 1.5rem;
+            background: rgba(16, 185, 129, .08);
+            border: 1px solid rgba(16, 185, 129, .25);
+            border-radius: var(--radius-sm);
+            animation: fadeSlideIn .4s ease;
+        }
+
+        .result-label {
+            font-size: .75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: .06em;
+            color: var(--success);
+            margin-bottom: .5rem;
+        }
+
+        .result-url-row {
+            display: flex;
+            align-items: center;
+            gap: .75rem;
+        }
+
+        .result-url {
+            flex: 1;
+            font-size: 1.05rem;
+            font-weight: 600;
+            color: #34d399;
+            word-break: break-all;
+        }
+
+        .result-url a {
+            color: inherit;
+            text-decoration: none;
+            transition: color .2s;
+        }
+
+        .result-url a:hover {
+            color: #6ee7b7;
+        }
+
+        .copy-btn {
+            flex-shrink: 0;
+            padding: .5rem .85rem;
+            background: rgba(16, 185, 129, .15);
+            border: 1px solid rgba(16, 185, 129, .3);
+            border-radius: 8px;
+            color: #34d399;
+            font-size: .8rem;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            transition: background .2s, transform .15s;
+        }
+
+        .copy-btn:hover {
+            background: rgba(16, 185, 129, .25);
+        }
+
+        .copy-btn:active {
+            transform: scale(.95);
+        }
+
+        .stats-btn {
+            flex-shrink: 0;
+            padding: .5rem .85rem;
+            background: rgba(124, 58, 237, .15);
+            border: 1px solid rgba(124, 58, 237, .3);
+            border-radius: 8px;
+            color: #c084fc;
+            font-size: .8rem;
+            font-weight: 600;
+            font-family: inherit;
+            text-decoration: none;
+            transition: background .2s, transform .15s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .stats-btn:hover {
+            background: rgba(124, 58, 237, .25);
+        }
+
+        .stats-btn:active {
+            transform: scale(.95);
+        }
+
+        .track-card {
+            margin-top: 1.5rem;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--card-border);
+            border-radius: var(--radius);
+            padding: 1.25rem 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, .2);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+        }
+
+        .track-card input {
+            flex: 1;
+            padding: .65rem 1rem;
+            background: rgba(0,0,0,0.2);
+            border: 1px solid var(--input-border);
+            border-radius: var(--radius-sm);
+            color: var(--text);
+            font-size: .9rem;
+            outline: none;
+            transition: border-color .2s;
+        }
+
+        .track-card input:focus {
+            border-color: var(--accent);
+        }
+
+        .track-btn {
+            padding: .65rem 1.25rem;
+            background: rgba(255,255,255,0.08);
+            color: var(--text);
+            border: 1px solid var(--card-border);
+            border-radius: var(--radius-sm);
+            font-size: .9rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all .2s;
+        }
+
+        .track-btn:hover {
+            background: rgba(255,255,255,0.15);
+        }
+
+        .result-meta {
+            margin-top: .75rem;
+            font-size: .82rem;
+            color: var(--text-dim);
+        }
+
+        .result-meta span {
+            color: var(--text);
+            font-weight: 500;
+        }
+
+        .result-meta-url {
+            display: block;
+            margin-top: .25rem;
+            color: var(--text);
+            font-weight: 500;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 100%;
+            cursor: default;
+        }
+
+        .result-meta-url:hover {
+            white-space: normal;
+            word-break: break-all;
+        }
+
+        /* ── Error banner ────────────────────────────────── */
+        .error {
+            margin-top: 1.5rem;
+            padding: 1rem 1.25rem;
+            background: rgba(244, 63, 94, .1);
+            border: 1px solid rgba(244, 63, 94, .3);
+            border-radius: var(--radius-sm);
+            color: #fb7185;
+            font-size: .9rem;
+            font-weight: 500;
+            animation: fadeSlideIn .4s ease;
+        }
+
+        /* ── Custom Datetime Picker ───────────────────────── */
+        .dt-picker {
+            position: relative;
+        }
+
+        .dt-trigger {
+            width: 100%;
+            padding: .75rem 1rem;
+            background: var(--input-bg);
+            border: 1px solid var(--input-border);
+            border-radius: var(--radius-sm);
+            color: var(--text-dim);
+            font-size: .95rem;
+            font-family: inherit;
+            text-align: left;
+            cursor: pointer;
+            outline: none;
+            transition: border-color .2s, box-shadow .2s;
+        }
+
+        .dt-trigger.has-value {
+            color: var(--text);
+        }
+
+        .dt-trigger:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+
+        .dt-dropdown {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: calc(100% + .75rem);
+            width: 220px;
+            background: linear-gradient(135deg, var(--bg-start), var(--bg-mid));
+            border: 1px solid var(--card-border);
+            border-radius: var(--radius-sm);
+            padding: 1rem;
+            z-index: 10;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, .5);
+            animation: fadeSlideIn .2s ease;
+        }
+
+        .dt-dropdown.open {
+            display: block;
+        }
+
+        .dt-dropdown label {
+            display: block;
+            font-size: .7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: .06em;
+            color: var(--text-dim);
+            margin-bottom: .3rem;
+        }
+
+        .dt-dropdown input {
+            width: 100%;
+            padding: .55rem .75rem;
+            background: var(--input-bg);
+            border: 1px solid var(--input-border);
+            border-radius: 8px;
+            color: var(--text);
+            font-size: .9rem;
+            font-family: inherit;
+            outline: none;
+            margin-bottom: .75rem;
+            transition: border-color .2s;
+        }
+
+        .dt-dropdown input:focus {
+            border-color: var(--accent);
+        }
+
+        .dt-actions {
+            display: flex;
+            gap: .5rem;
+            margin-top: .25rem;
+        }
+
+        .dt-actions button {
+            flex: 1;
+            padding: .5rem;
+            border-radius: 8px;
+            font-size: .82rem;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            transition: background .2s, transform .1s;
+            border: none;
+        }
+
+        .dt-actions button:active {
+            transform: scale(.97);
+        }
+
+        .dt-clear-btn {
+            background: rgba(255, 255, 255, .08);
+            color: var(--text-dim);
+        }
+
+        .dt-clear-btn:hover {
+            background: rgba(255, 255, 255, .14);
+        }
+
+        .dt-done-btn {
+            background: var(--success);
+            color: #fff;
+        }
+
+        .dt-done-btn:hover {
+            background: #059669;
+        }
+
+        /* ── Footer ──────────────────────────────────────── */
+        .footer {
+            text-align: center;
+            margin-top: 2.5rem;
+            font-size: .78rem;
+            color: var(--text-dim);
+            opacity: .6;
+        }
+
+        /* ── Animations ──────────────────────────────────── */
+        @keyframes fadeSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* ── Responsive ──────────────────────────────────── */
+        @media (max-width: 480px) {
+            .row {
+                flex-direction: column;
+                gap: 0;
+            }
+
+            .track-card {
+                flex-direction: column;
+                gap: 1rem;
+            }
+
+            .track-card input {
+                width: 100%;
+            }
+
+            .track-btn {
+                width: 100%;
+            }
+
+            .card {
+                padding: 1.5rem;
+            }
+
+            .header h1 {
+                font-size: 1.6rem;
+            }
+        }
+
+        /* LinkPulse light product UI */
+        :root {
+            --bg-start: #f8f9fd;
+            --bg-mid: #f8f9fd;
+            --bg-end: #f8f9fd;
+            --card-bg: #ffffff;
+            --card-border: #e5e8f0;
+            --accent: #7779d9;
+            --accent-hover: #6265c5;
+            --accent-glow: rgba(119, 121, 217, .16);
+            --success: #25866b;
+            --error: #b54758;
+            --text: #202b40;
+            --text-dim: #68748a;
+            --input-bg: #ffffff;
+            --input-border: #dce1eb;
+        }
+
+        body {
+            display: block;
+            min-height: 100vh;
+            padding: 0 1.25rem 3rem;
+            background: #f8f9fd;
+            color: #202b40;
+        }
+
+        body::before,
+        body::after {
+            display: none;
+        }
+
+        .container {
+            max-width: 1080px;
+            margin: 0 auto;
+        }
+
+        .site-nav {
+            min-height: 76px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid #e8ebf2;
+        }
+
+        .brand {
+            display: inline-flex;
+            align-items: center;
+            gap: .65rem;
+            color: #202b40;
+            text-decoration: none;
+            font-size: 1.08rem;
+            font-weight: 750;
+            letter-spacing: -.025em;
+        }
+
+        .brand-mark {
+            width: 36px;
+            height: 36px;
+            display: grid;
+            place-items: center;
+            border-radius: 11px;
+            background: #eeefff;
+            color: #696bd0;
+        }
+
+        .brand-mark svg {
+            width: 21px;
+            height: 21px;
+        }
+
+        .brand-ai {
+            color: #7779d9;
+        }
+
+        .nav-links {
+            display: flex;
+            align-items: center;
+            gap: 1.75rem;
+        }
+
+        .nav-links a {
+            color: #68748a;
+            font-size: .9rem;
+            font-weight: 550;
+            text-decoration: none;
+            transition: color .2s ease;
+        }
+
+        .nav-links a:hover {
+            color: #202b40;
+        }
+
+        .hero {
+            max-width: 700px;
+            margin: 4.25rem auto 2.25rem;
+            text-align: center;
+        }
+
+        .hero-kicker {
+            color: #7779d9;
+            font-size: .78rem;
+            font-weight: 700;
+            letter-spacing: .12em;
+            text-transform: uppercase;
+        }
+
+        .header h1 {
+            margin-top: .75rem;
+            color: #202b40;
+            font-size: clamp(2.15rem, 5vw, 3.35rem);
+            font-weight: 750;
+            letter-spacing: -.055em;
+            line-height: 1.12;
+            background: none;
+            -webkit-text-fill-color: currentColor;
+        }
+
+        .header p {
+            max-width: 560px;
+            margin: .9rem auto 0;
+            color: #68748a;
+            font-size: 1.05rem;
+            line-height: 1.7;
+        }
+
+        .card {
+            max-width: 820px;
+            margin: 0 auto;
+            padding: clamp(1.35rem, 4vw, 2.4rem);
+            border: 1px solid #e5e8f0;
+            border-radius: 18px;
+            background: #fff;
+            box-shadow: 0 12px 36px rgba(32, 43, 64, .06);
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+        }
+
+        .card:hover {
+            box-shadow: 0 14px 40px rgba(32, 43, 64, .08);
+        }
+
+        .form-group label {
+            color: #3c4960;
+            font-size: .84rem;
+            letter-spacing: 0;
+            text-transform: none;
+        }
+
+        .form-group input,
+        .dt-trigger {
+            min-height: 48px;
+            background: #fff;
+            border-color: #dce1eb;
+            border-radius: 9px;
+            color: #202b40;
+        }
+
+        .form-group input::placeholder,
+        .dt-trigger {
+            color: #8993a5;
+            opacity: 1;
+        }
+
+        .form-group input:focus,
+        .dt-trigger:focus,
+        .dt-dropdown input:focus,
+        .track-card input:focus {
+            border-color: #7779d9;
+            box-shadow: 0 0 0 3px rgba(119, 121, 217, .14);
+        }
+
+        .row {
+            gap: 1.1rem;
+        }
+
+        .btn {
+            min-height: 50px;
+            margin-top: .25rem;
+            border-radius: 9px;
+            background: #202b40;
+            box-shadow: none;
+        }
+
+        .btn:hover {
+            transform: translateY(-1px);
+            background: #2b3952;
+            box-shadow: 0 7px 16px rgba(32, 43, 64, .16);
+        }
+
+        .result {
+            background: #f5f6ff;
+            border-color: #dfe1fb;
+        }
+
+        .result-label {
+            color: #4a57a6;
+        }
+
+        .result-url {
+            color: #5157b9;
+        }
+
+        .result-url a:hover {
+            color: #3e449d;
+        }
+
+        .qr-code-panel {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-top: 1.15rem;
+            padding: 1rem;
+            border: 1px solid #e5e8f0;
+            border-radius: 11px;
+            background: #fff;
+        }
+
+        .qr-code-panel img {
+            display: block;
+            width: 112px;
+            height: 112px;
+            padding: .35rem;
+            border: 1px solid #e5e8f0;
+            border-radius: 8px;
+            background: #fff;
+        }
+
+        .qr-code-copy p {
+            margin-bottom: .65rem;
+            color: #68748a;
+            font-size: .88rem;
+        }
+
+        .qr-download {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 40px;
+            padding: .55rem .85rem;
+            border-radius: 8px;
+            background: #202b40;
+            color: #fff;
+            font-size: .84rem;
+            font-weight: 600;
+            text-decoration: none;
+            transition: background .2s ease, transform .15s ease;
+        }
+
+        .qr-download:hover {
+            transform: translateY(-1px);
+            background: #2b3952;
+        }
+
+        .copy-btn,
+        .stats-btn {
+            padding: .6rem .9rem;
+            border: 1px solid #dfe1fb;
+            border-radius: 8px;
+            background: #fff;
+            color: #555bb5;
+        }
+
+        .copy-btn:hover,
+        .stats-btn:hover {
+            background: #f0f0ff;
+        }
+
+        .track-card {
+            max-width: 820px;
+            margin: 1.25rem auto 0;
+            padding: 1.25rem 1.5rem;
+            border-color: #e5e8f0;
+            border-radius: 14px;
+            background: #fff;
+            box-shadow: 0 8px 24px rgba(32, 43, 64, .04);
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+        }
+
+        .track-copy {
+            flex: 0 0 225px;
+        }
+
+        .track-copy h2 {
+            color: #202b40;
+            font-size: .98rem;
+            font-weight: 650;
+        }
+
+        .track-copy p {
+            margin-top: .25rem;
+            color: #68748a;
+            font-size: .8rem;
+            line-height: 1.5;
+        }
+
+        .track-card input {
+            min-width: 0;
+            min-height: 44px;
+            padding: .65rem .85rem;
+            border-color: #dce1eb;
+            background: #fff;
+            color: #202b40;
+        }
+
+        .track-btn {
+            min-height: 44px;
+            padding: .65rem 1rem;
+            border: 0;
+            border-radius: 8px;
+            background: #202b40;
+            color: #fff;
+            white-space: nowrap;
+        }
+
+        .track-btn:hover {
+            background: #2b3952;
+        }
+
+        .dt-dropdown {
+            top: calc(100% + .5rem);
+            left: 0;
+            width: min(280px, calc(100vw - 3rem));
+            border-color: #e5e8f0;
+            background: #fff;
+            box-shadow: 0 12px 30px rgba(32, 43, 64, .12);
+        }
+
+        .dt-dropdown label {
+            color: #3c4960;
+        }
+
+        .dt-dropdown input {
+            background: #fff;
+            border-color: #dce1eb;
+            color: #202b40;
+        }
+
+        .dt-clear-btn {
+            background: #f1f3f8;
+            color: #556176;
+        }
+
+        .dt-clear-btn:hover {
+            background: #e7eaf2;
+        }
+
+        .dt-done-btn {
+            background: #202b40;
+        }
+
+        .dt-done-btn:hover {
+            background: #2b3952;
+        }
+
+        .error {
+            background: #fff3f4;
+            border-color: #f0cdd2;
+            color: #a63d4d;
+        }
+
+        .features {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 1rem;
+            max-width: 820px;
+            margin: 2rem auto 0;
+        }
+
+        .feature-card {
+            min-height: 130px;
+            padding: 1.25rem;
+            border: 1px solid #e5e8f0;
+            border-radius: 13px;
+            background: #fff;
+        }
+
+        .feature-icon {
+            width: 34px;
+            height: 34px;
+            display: grid;
+            place-items: center;
+            margin-bottom: .85rem;
+            border-radius: 10px;
+            background: #f0f0ff;
+            color: #696bd0;
+            font-size: 1rem;
+            font-weight: 700;
+        }
+
+        .feature-card h2 {
+            color: #202b40;
+            font-size: .92rem;
+            font-weight: 650;
+        }
+
+        .feature-card p {
+            margin-top: .35rem;
+            color: #68748a;
+            font-size: .82rem;
+            line-height: 1.55;
+        }
+
+        .footer {
+            margin-top: 2.5rem;
+            color: #8490a2;
+            opacity: 1;
+        }
+
+        :focus-visible {
+            outline: 3px solid rgba(119, 121, 217, .5);
+            outline-offset: 2px;
+        }
+
+        @media (max-width: 700px) {
+            .hero {
+                margin-top: 3rem;
+            }
+
+            .track-card {
+                align-items: stretch;
+            }
+
+            .track-copy {
+                flex-basis: auto;
+            }
+
+            .features {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 480px) {
+            body {
+                padding-right: 1rem;
+                padding-left: 1rem;
+            }
+
+            .site-nav {
+                min-height: 66px;
+            }
+
+            .nav-links {
+                gap: .9rem;
+            }
+
+            .nav-links a {
+                font-size: .82rem;
+            }
+
+            .hero {
+                margin: 2.75rem auto 1.75rem;
+            }
+
+            .header h1 {
+                font-size: 2.1rem;
+            }
+
+            .header p {
+                font-size: .95rem;
+            }
+
+            .result-url-row {
+                flex-wrap: wrap;
+            }
+
+            .qr-code-panel {
+                align-items: flex-start;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <nav class="site-nav" aria-label="Main navigation">
+            <a class="brand" href="/">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M10 13.5 14 9.5M8.25 15.25l-1 1a3.18 3.18 0 0 1-4.5-4.5l4-4a3.18 3.18 0 0 1 4.5 0M15.75 8.75l1-1a3.18 3.18 0 0 1 4.5 4.5l-4 4a3.18 3.18 0 0 1-4.5 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                    </svg>
+                </span>
+                <span>LinkPulse <span class="brand-ai">AI</span></span>
+            </a>
+            <div class="nav-links">
+                <a href="#features">Features</a>
+                <a href="#track">Analytics</a>
+            </div>
+        </nav>
+
+        <main>
+            <header class="header hero">
+                <span class="hero-kicker">Make every link count</span>
+                <h1>Shorten, Track and Analyze Your Links</h1>
+                <p>Create concise, shareable links and get a clear view of how they perform.</p>
+            </header>
+
+            <section class="card" aria-label="Shorten a link">
+                <form th:action="@{/shorten}" method="post" th:object="${urlRequest}" autocomplete="off">
+                    <div class="form-group">
+                        <label for="longUrl">Destination URL</label>
+                        <input type="url" id="longUrl" th:field="*{longUrl}" placeholder="https://example.com/very/long/url"
+                            required="required" />
+                    </div>
+
+                    <div class="row">
+                        <div class="form-group">
+                            <label for="customAlias">Custom Alias <span style="opacity:.5">(optional)</span></label>
+                            <input type="text" id="customAlias" th:field="*{customAlias}" placeholder="my-link"
+                                maxlength="8" />
+                        </div>
+                        <div class="form-group">
+                            <label for="dtTrigger">Expires At <span style="opacity:.5">(optional)</span></label>
+                            <div class="dt-picker" id="dtPicker">
+                                <input type="hidden" id="expirationTime" th:field="*{expirationTime}" />
+                                <button type="button" class="dt-trigger" id="dtTrigger" onclick="togglePicker()" aria-haspopup="true" aria-controls="dtDropdown">Set expiry…</button>
+                                <div class="dt-dropdown" id="dtDropdown">
+                                    <label for="dtDate">Date</label>
+                                    <input type="date" id="dtDate" />
+                                    <label for="dtTime">Time</label>
+                                    <input type="time" id="dtTime" value="23:59" />
+                                    <div class="dt-actions">
+                                        <button type="button" class="dt-clear-btn" onclick="clearPicker()">Clear</button>
+                                        <button type="button" class="dt-done-btn" onclick="donePicker()">✓ Done</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn">
+                        <span aria-hidden="true">↗</span> Shorten Link
+                    </button>
+                </form>
+
+                <div class="result" th:if="${result}">
+                    <div class="result-label">✓ Link created</div>
+                    <div class="result-url-row">
+                        <div class="result-url">
+                            <a th:href="${result.shortUrl}" th:text="${result.shortUrl}" target="_blank" rel="noopener"></a>
+                        </div>
+                        <a th:if="${statsUrl}" th:href="${statsUrl}" class="stats-btn">📊 Stats</a>
+                        <button class="copy-btn" onclick="copyUrl(this)" th:data-url="${result.shortUrl}">Copy</button>
+                    </div>
+                    <div class="qr-code-panel" th:if="${qrCodeDataUri}">
+                        <img th:src="${qrCodeDataUri}" alt="QR code for the shortened link" width="112" height="112" />
+                        <div class="qr-code-copy">
+                            <p>Scan to open this short link.</p>
+                            <a class="qr-download" th:href="${qrCodeDataUri}" download="linkpulse-qr.png">Download PNG</a>
+                        </div>
+                    </div>
+                    <div class="result-meta">
+                        Original:
+                        <span class="result-meta-url" th:text="${result.longUrl}" th:title="${result.longUrl}"></span>
+                    </div>
+                    <div class="result-meta" th:if="${result.expirationTime}">
+                        Expires: <span th:text="${result.expirationTime}"></span>
+                    </div>
+                </div>
+
+                <div class="error" th:if="${error}" th:text="${error}"></div>
+            </section>
+
+            <section class="track-card" id="track" aria-labelledby="track-heading">
+                <div class="track-copy">
+                    <h2 id="track-heading">Track a link</h2>
+                    <p>Enter a short alias to open its analytics.</p>
+                </div>
+                <input type="text" id="trackAlias" aria-label="Short link alias" placeholder="Enter short alias..." />
+                <button class="track-btn" onclick="trackLink()">View Analytics</button>
+            </section>
+
+            <section class="features" id="features" aria-label="LinkPulse features">
+                <article class="feature-card">
+                    <span class="feature-icon" aria-hidden="true">↗</span>
+                    <h2>Fast &amp; Reliable</h2>
+                    <p>Create short links quickly and share them with confidence.</p>
+                </article>
+                <article class="feature-card">
+                    <span class="feature-icon" aria-hidden="true">⌁</span>
+                    <h2>Track Performance</h2>
+                    <p>See click activity and understand how your links are used.</p>
+                </article>
+                <article class="feature-card">
+                    <span class="feature-icon" aria-hidden="true">◇</span>
+                    <h2>Secure &amp; Configurable</h2>
+                    <p>Choose a custom alias and set an optional expiration time.</p>
+                </article>
+            </section>
+        </main>
+
+        <footer class="footer">LinkPulse AI · Powered by Spring Boot &amp; Thymeleaf</footer>
+    </div>
+
+    <script>
+        function copyUrl(btn) {
+            var url = btn.getAttribute('data-url');
+            navigator.clipboard.writeText(url).then(function () {
+                btn.textContent = 'Copied!';
+                setTimeout(function () { btn.textContent = 'Copy'; }, 2000);
+            });
+        }
+
+        function trackLink() {
+            var alias = document.getElementById('trackAlias').value.trim();
+            if (alias) {
+                // Remove protocol/domain if user pastes full url by mistake
+                if (alias.includes('/')) {
+                    var parts = alias.split('/');
+                    alias = parts[parts.length - 1];
+                }
+                window.location.href = '/stats/' + alias;
+            }
+        }
+
+        /* ── Datetime Picker ──────────────── */
+        function togglePicker() {
+            document.getElementById('dtDropdown').classList.toggle('open');
+        }
+
+        function donePicker() {
+            var d = document.getElementById('dtDate').value;
+            var t = document.getElementById('dtTime').value || '23:59';
+            var hidden = document.getElementById('expirationTime');
+            var trigger = document.getElementById('dtTrigger');
+
+            if (d) {
+                hidden.value = d + 'T' + t;
+                trigger.textContent = d + '  ' + t;
+                trigger.classList.add('has-value');
+            }
+            document.getElementById('dtDropdown').classList.remove('open');
+        }
+
+        function clearPicker() {
+            document.getElementById('dtDate').value = '';
+            document.getElementById('dtTime').value = '23:59';
+            document.getElementById('expirationTime').value = '';
+            var trigger = document.getElementById('dtTrigger');
+            trigger.textContent = 'Set expiry\u2026';
+            trigger.classList.remove('has-value');
+            document.getElementById('dtDropdown').classList.remove('open');
+        }
+
+        // close picker when clicking outside
+        document.addEventListener('click', function (e) {
+            var picker = document.getElementById('dtPicker');
+            if (picker && !picker.contains(e.target)) {
+                document.getElementById('dtDropdown').classList.remove('open');
+            }
+        });
+
+        // if the hidden field already has a value (from Thymeleaf re-render), show it
+        (function () {
+            var val = document.getElementById('expirationTime').value;
+            if (val) {
+                var parts = val.split('T');
+                document.getElementById('dtDate').value = parts[0];
+                if (parts[1]) document.getElementById('dtTime').value = parts[1].substring(0, 5);
+                var trigger = document.getElementById('dtTrigger');
+                trigger.textContent = parts[0] + '  ' + (parts[1] ? parts[1].substring(0, 5) : '23:59');
+                trigger.classList.add('has-value');
+            }
+        })();
+    </script>
+</body>
+
+</html>
